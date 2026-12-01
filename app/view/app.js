@@ -10,8 +10,9 @@
 // order, so the same index always shows the same page.
 //
 // The page: categories in a sidebar (a select on a phone), Discover with one feature, three stories and every app,
-// a page per category, search, and an app's own page. Spacing steps by the golden ratio, near enough in the system's
-// scale: 8, 12, 20, 32 and 48 px (gap-2, 3, 5, 8, 12), each about 1.6 times the last; the feature splits 3 to 5.
+// a page per category, search, and an app's own page. Spacing and title sizes step by the golden ratio, in Fibonacci
+// pixels (8, 13, 21, 34, 55, 89), and the page takes the whole width: store.css holds those proportions in tokens.
+// Body text is the system's 14 on 20 throughout; only titles are larger.
 // Nothing is cut: previews say an app's one line, whole, and its page says all it does.
 const { invoke } = globalThis.prism;
 const catalog = globalThis.catalog ?? { apps: [] };
@@ -84,8 +85,8 @@ const icon = (app, size) => `<img src="${esc(app.icon)}" alt="" class="${size} r
 const cover = (app, size) => (app.cover
   ? `<img src="${esc(app.cover)}" alt="" class="absolute inset-0 size-full object-cover">`
   : `<span class="absolute inset-0 grid place-items-center bg-muted">${icon(app, size)}</span>`);
-const title = (text) => `<h1 class="font-display text-4xl font-bold tracking-display">${esc(text)}</h1>`;
-const heading = (text) => `<h2 class="text-2xl font-display font-semibold tracking-tight">${esc(text)}</h2>`;
+const title = (text) => `<h1 data-store="title" class="font-display font-bold tracking-display text-balance">${esc(text)}</h1>`;
+const heading = (text) => `<h2 data-store="heading" class="font-display font-semibold tracking-tight">${esc(text)}</h2>`;
 
 // A row: the icon, the name and its line, and Open. The rest of the row opens its page. The line always takes two
 // rows (reserved when shorter), so every row has the same shape.
@@ -94,25 +95,26 @@ function row(app) {
     <button type="button" class="flex flex-1 min-w-0 items-start gap-3 text-start cursor-pointer" data-key="${esc(app.fingerprint)}">
       ${icon(app, 'size-16')}
       <span class="grid min-w-0 gap-1">
-        <span class="text-base font-semibold text-pretty">${esc(app.name)}${app.external ? ' <span class="text-xs font-normal text-muted-foreground">· Not verified</span>' : ''}</span>
-        <span class="text-sm text-muted-foreground text-pretty line-clamp-2 min-h-10">${esc(line(app))}</span>
+        <span class="font-semibold text-pretty">${esc(app.name)}${app.external ? ' <span class="text-xs font-normal text-muted-foreground">· Not verified</span>' : ''}</span>
+        <span class="text-muted-foreground text-pretty line-clamp-2 min-h-10">${esc(line(app))}</span>
       </span>
     </button>
     <div data-slot="item-actions" class="pt-3">${open(app)}</div>
   </div>`;
 }
-const rows = (list) => `<div data-slot="item-group" role="list" class="grid gap-x-8 gap-y-5 lg:grid-cols-2">${list.map(row).join('')}</div>`;
+const rows = (list) => `<div data-slot="item-group" role="list" data-store="rows">${list.map(row).join('')}</div>`;
 
 // The feature: one app at a time, its cover filling the card and its category, name, line and Open on a panel
-// across the cover's foot (below it on a phone, where the panel would hide it), turning every 6 seconds.
+// across the cover's foot (below it on a phone, where the panel would hide it), turning every 6 seconds. It spans
+// the page and grows with the window, never taller than the screen leaves room for.
 function feature(apps) {
   const slides = apps.map((app, i) => `<div class="relative w-full overflow-hidden rounded-xl border" data-slide="${i}"${i ? ' hidden' : ''}>
-      <button type="button" class="relative block w-full aspect-video cursor-pointer" data-key="${esc(app.fingerprint)}" aria-label="${esc(app.name)}">${cover(app, 'size-24')}</button>
-      <div class="lg:absolute bottom-0 left-0 right-0 flex items-end justify-between gap-5 p-5 lg:p-8 bg-card border-t">
+      <button type="button" data-store="cover" class="relative block w-full aspect-video cursor-pointer" data-key="${esc(app.fingerprint)}" aria-label="${esc(app.name)}">${cover(app, 'size-24')}</button>
+      <div data-store="panel" class="lg:absolute bottom-0 left-0 right-0 flex items-end justify-between bg-card border-t">
         <button type="button" class="grid gap-2 min-w-0 text-start cursor-pointer" data-key="${esc(app.fingerprint)}">
           <span data-slot="eyebrow" class="text-brand">${esc(app.category)}</span>
-          <span class="font-display text-2xl lg:text-4xl font-bold tracking-display text-balance">${esc(app.name)}</span>
-          <span class="lg:text-lg text-muted-foreground text-pretty line-clamp-2">${esc(line(app))}</span>
+          <span data-store="feature-name" class="font-display font-bold tracking-display text-balance">${esc(app.name)}</span>
+          <span class="text-muted-foreground text-pretty line-clamp-2">${esc(line(app))}</span>
         </button>
         ${open(app, 'default')}
       </div>
@@ -121,14 +123,15 @@ function feature(apps) {
   return `<section aria-roledescription="carousel" aria-label="Featured" id="hero">${slides}${dots}</section>`;
 }
 
-// Four stories: the app's cover, its category, name and line (two rows, always), and Open. The rest opens its page.
+// The stories: the app's cover, its category, name and line (two rows, always), and Open. The rest opens its page.
+// Up to six are written; store.css shows as many as fill one row (four on a phone or tablet, two rows of two there).
 function stories(apps) {
-  return `<div class="grid gap-8 md:grid-cols-2 lg:grid-cols-4">${apps.map((app) => `<div class="grid gap-2 content-start">
+  return `<div data-store="stories">${apps.map((app) => `<div class="grid gap-2 content-start">
       <button type="button" class="grid gap-2 content-start text-start cursor-pointer" data-key="${esc(app.fingerprint)}">
         <span class="relative block w-full aspect-video overflow-hidden rounded-xl">${cover(app, 'size-16')}</span>
         <p data-slot="eyebrow" class="pt-2">${esc(app.category)}</p>
-        <h3 class="text-xl font-semibold truncate">${esc(app.name)}</h3>
-        <p class="text-muted-foreground text-pretty line-clamp-2 min-h-12">${esc(line(app))}</p>
+        <h3 data-store="name" class="font-semibold truncate">${esc(app.name)}</h3>
+        <p class="text-muted-foreground text-pretty line-clamp-2 min-h-10">${esc(line(app))}</p>
       </button>
       <div class="pt-2">${open(app)}</div>
     </div>`).join('')}</div>`;
@@ -142,7 +145,7 @@ function navigation() {
 }
 
 // The feature: these three, in this order, as far as the store shows them, by repository name (whoever publishes
-// it); the first three apps otherwise. The stories under it are the next four apps, the feature's left out.
+// it); the first three apps otherwise. The stories under it are the next six apps, the feature's left out.
 const FEATURED = ['prism-serpent', 'uor-cs1.618', 'frontiers-and-foundations'];
 const featured = () => {
   const picks = FEATURED.map((repo) => shown.find((app) => (app.repository ?? '').toLowerCase().split('/').pop() === repo)).filter(Boolean);
@@ -156,7 +159,7 @@ function go(name) {
   if (name === 'Discover') {
     $('view').innerHTML = `${title('Discover')}
       ${feature(featured())}
-      ${stories(listed.filter((app) => !featured().includes(app)).slice(0, 4))}
+      ${stories(listed.filter((app) => !featured().includes(app)).slice(0, 6))}
       <section class="grid gap-5">${heading('Every app')}${rows(shown)}</section>`;
   } else {
     const apps = categories.find(([n]) => n === name)?.[1] ?? [];
@@ -181,18 +184,18 @@ function openApp(app) {
   const kb = app.holo?.bytes ? Math.max(1, Math.round(app.holo.bytes / 1024)) : null;
   let cells = 0;
   // A thin line between facts, none before the first.
-  const fact = (label, value) => { const edge = cells++ ? 'border-l' : ''; return `<div class="grid gap-1 px-5 text-center min-w-0 ${edge}"><p data-slot="eyebrow">${label}</p><p class="text-xl font-semibold tabular-nums">${value}</p></div>`; };
+  const fact = (label, value) => { const edge = cells++ ? 'border-l' : ''; return `<div class="grid gap-1 px-5 text-center min-w-0 ${edge}"><p data-slot="eyebrow">${label}</p><p data-store="name" class="font-semibold tabular-nums">${value}</p></div>`; };
   $('view').innerHTML = `
     <div><button type="button" data-slot="button" data-variant="ghost" data-size="sm" id="back"><span data-slot="icon" data-icon="chevron-left" aria-hidden="true"></span>Back</button></div>
     <header class="flex flex-wrap items-center gap-8">
       ${icon(app, 'size-24')}
       <div class="grid flex-1 gap-2 min-w-0">
-        <h1 class="font-display text-4xl font-bold tracking-display text-balance">${esc(app.name)}</h1>
-        <p class="text-lg text-muted-foreground text-pretty line-clamp-2">${esc(line(app))}</p>
+        <h1 data-store="title" class="font-display font-bold tracking-display text-balance">${esc(app.name)}</h1>
+        <p class="text-muted-foreground text-pretty line-clamp-2">${esc(line(app))}</p>
         <div class="flex items-center gap-3 pt-3">${open(app, 'default')}${app.external ? '<span data-slot="status" data-tone="warning">Not verified</span>' : '<span data-slot="status" data-tone="success">Verified</span>'}</div>
       </div>
     </header>
-    <div class="grid grid-cols-2 gap-y-5 border-t border-b py-5 md:grid-cols-4">
+    <div data-store="measure" class="grid grid-cols-2 gap-y-5 border-t border-b py-5 md:grid-cols-4">
       ${fact('Category', esc(app.category))}
       ${fact('Examples', app.external ? '–' : `${app.passed} of ${app.total}`)}
       ${fact('Maker', esc(app.owner || '–'))}
